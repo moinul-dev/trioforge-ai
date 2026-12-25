@@ -1,0 +1,24 @@
+# QA screenshots (local verification clutter, ~3 MB) — not source
+qa/
+screenshots/
+
+# Dependencies / tooling state
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+
+# Secrets — never commit
+.env
+.env.*
+*.pem
+*.key
+
+# Temp / editor / OS files
+tmp/
+*.tmp
+*.log
+*.backup
+*.backup-*
+.DS_Store
+Thumbs.db
