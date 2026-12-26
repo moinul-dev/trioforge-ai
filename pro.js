@@ -352,7 +352,36 @@
     } catch (err) { status(st, err.message, true); }
   });
 
-  /* ---------- admin (owner only; key never stored) ---------- */
+  /* ---------- admin (owner only; key never stored) ----------
+     Not in the public page at all: the section is built only when the
+     owner opens the unlinked #owner route (or ?owner=1). The server
+     still requires the admin key for every /api/admin/* call. */
+  function mountAdmin() {
+    if ($("#admin")) return;
+    const sec = document.createElement("section");
+    sec.className = "panel";
+    sec.id = "admin";
+    sec.innerHTML = `
+    <h2>Owner admin</h2>
+    <p class="lede-sm">For the site owner only: review manual payments, approve activation,
+    and send password-reset links to users who requested one.</p>
+    <form id="adminForm" class="auth-form">
+      <input id="adminKey" type="password" placeholder="Admin key" autocomplete="off" required>
+      <button class="btn btn-ghost" type="submit">Load payments</button>
+    </form>
+    <p id="adminStatus" class="status" role="status" aria-live="polite"></p>
+    <div id="adminResult"></div>`;
+    $("main").appendChild(sec);
+    bindAdmin();
+    sec.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function adminRoute() {
+    if (location.hash === "#owner" ||
+        new URLSearchParams(location.search).get("owner") === "1") mountAdmin();
+  }
+  window.addEventListener("hashchange", adminRoute);
+  adminRoute();
+  function bindAdmin() {
   const adminForm = $("#adminForm");
   if (adminForm) adminForm.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -417,6 +446,7 @@
       });
     } catch (err) { status(st, err.message, true); }
   });
+  }
 
   /* ---------- init ---------- */
   const resetToken = new URLSearchParams(location.search).get("reset");

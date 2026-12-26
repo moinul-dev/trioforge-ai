@@ -39,10 +39,16 @@ guidance. TrioForge audits its own homepage at **100/100** (all 20 checks pass).
   Cloudflare KV. Free tools need no account.
 - **Password reset** — "Forgot password?" records a reset request (generic
   response, never reveals whether an account exists); the owner generates
-  a one-time reset link in Owner admin and sends it manually (no free
+  a one-time reset link in the owner-only admin (unlinked `#owner`
+  route, admin key required) and sends it manually (no free
   email-sending route on this stack, and the UI says so). Tokens are
   256-bit random, stored only as SHA-256, expire in 1 hour, single-use;
   resetting invalidates every existing session.
+
+- **Dark mode** — sun/moon toggle in the nav; first visit follows the
+  device (`prefers-color-scheme`), the choice is remembered in
+  `localStorage`. Owner admin is not on the public page at all: it only
+  appears via the unlinked `#owner` route and still needs the admin key.
 
 ## Pricing (live)
 

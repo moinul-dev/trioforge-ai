@@ -147,5 +147,25 @@ check("forgot rate limited", r.status === 429);
   check("X-Frame DENY", h.get("x-frame-options") === "DENY");
   check("nosniff", h.get("x-content-type-options") === "nosniff");
 }
+
+// public page must not expose Owner admin; dark mode assets present
+{
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const proJs = fs.readFileSync(new URL("../pro.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  const themeJs = fs.readFileSync(new URL("../theme.js", import.meta.url), "utf8");
+  check("no Owner admin in public HTML",
+    !html.includes("Owner admin") && !html.includes('id="admin"') && !html.includes("adminForm"));
+  check("admin only via unlinked #owner route",
+    proJs.includes('"#owner"') && proJs.includes("mountAdmin"));
+  check("dark mode toggle + theme script wired",
+    html.includes('id="themeToggle"') && html.includes('src="/theme.js"'));
+  check("dark theme CSS + persistence",
+    css.includes('html[data-theme="dark"]') &&
+    themeJs.includes("prefers-color-scheme") && themeJs.includes("localStorage"));
+  check("no inline script added (CSP strict)",
+    !/<script(?![^>]*src=)(?![^>]*application\/ld\+json)/.test(html));
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
