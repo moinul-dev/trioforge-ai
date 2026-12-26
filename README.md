@@ -37,6 +37,12 @@ guidance. TrioForge audits its own homepage at **100/100** (all 20 checks pass).
 - **Accounts** (`/api/auth/*`) — email + password (PBKDF2-SHA256 hashed,
   per-user salt), HttpOnly/Secure/SameSite session cookie, stored in
   Cloudflare KV. Free tools need no account.
+- **Password reset** — "Forgot password?" records a reset request (generic
+  response, never reveals whether an account exists); the owner generates
+  a one-time reset link in Owner admin and sends it manually (no free
+  email-sending route on this stack, and the UI says so). Tokens are
+  256-bit random, stored only as SHA-256, expire in 1 hour, single-use;
+  resetting invalidates every existing session.
 
 ## Pricing (live)
 
@@ -46,12 +52,13 @@ guidance. TrioForge audits its own homepage at **100/100** (all 20 checks pass).
 - **Pro** — **$29 or ৳999 / 30 days**: everything in Starter, competitor
   comparison, full-site audit up to 20 pages.
 
-No card needed. Payment is manual: pay by **Binance USDT, Payoneer USD,
-bKash, Nagad, Rocket or Upay**, submit the transaction ID on the site, and
-the plan is activated after manual verification (usually within 24 hours).
-Receiving details live in one place — `config.js` (`window.TF_PAYMENT`) —
-and are filled in by the owner; placeholders show "being set up" instead of
-a wrong number. Buyers without an account get a one-time activation code.
+No card needed. Payment is manual: pay by **Binance USDT (BNB Smart Chain /
+BEP20 only), Payoneer USD (contact support first — details are shared
+privately, never published), or bKash / Nagad / Rocket / Upay Personal
+(Send Money)**, submit the transaction ID on the site, and the plan is
+activated after manual verification (usually within 24 hours). Receiving
+details live in one place — `config.js` (`window.TF_PAYMENT`). Buyers
+without an account get a one-time activation code.
 
 ## More features
 

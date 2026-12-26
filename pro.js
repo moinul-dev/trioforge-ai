@@ -39,7 +39,8 @@
           <button class="btn btn-ghost" type="submit" data-mode="register">Create free account</button>
         </form>
         <p class="fineprint">Free account = your plan, score history and Pro tools live here.
-        Passwords are stored only as a strong hash — we never see them.</p>`;
+        Passwords are stored only as a strong hash — we never see them.
+        <button class="link-btn" id="forgotLink" type="button">Forgot password?</button></p>`;
       let mode = "login";
       box.querySelectorAll("button[data-mode]").forEach((b) =>
         b.addEventListener("click", () => { mode = b.dataset.mode; }));
@@ -54,6 +55,7 @@
           status(st, "Welcome, " + me.email + " — plan: " + me.plan.toUpperCase());
         } catch (err) { status(st, err.message, true); }
       });
+      $("#forgotLink").addEventListener("click", renderForgot);
     } else {
       const until = me.planUntil ? new Date(me.planUntil).toLocaleDateString() : null;
       box.innerHTML = `
@@ -83,6 +85,61 @@
     }
     const badge = $("#planBadge");
     if (badge) badge.textContent = me ? me.plan.toUpperCase() + " plan" : "Free · login for Pro";
+  }
+
+  function renderForgot() {
+    const box = $("#accountBox");
+    box.innerHTML = `
+      <form id="forgotForm" class="auth-form">
+        <input id="forgotEmail" type="email" autocomplete="email"
+               placeholder="Your account email" required>
+        <button class="btn btn-primary" type="submit">Request password reset</button>
+        <button class="btn btn-ghost" id="forgotBack" type="button">Back to log in</button>
+      </form>
+      <p class="fineprint">We send reset links manually (usually within 24 hours) —
+      the link works once and expires 1 hour after it is created.</p>`;
+    $("#forgotBack").addEventListener("click", renderAccount);
+    $("#forgotForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const st = $("#accountStatus");
+      status(st, "Recording your request…");
+      try {
+        const d = await api("/api/auth/forgot", { method: "POST",
+          body: { email: $("#forgotEmail").value.trim() } });
+        status(st, d.message);
+      } catch (err) { status(st, err.message, true); }
+    });
+  }
+
+  function renderReset(token) {
+    const box = $("#accountBox");
+    box.innerHTML = `
+      <form id="resetForm" class="auth-form">
+        <input id="resetPass" type="password" autocomplete="new-password"
+               placeholder="New password (10+ characters)" minlength="10" required>
+        <input id="resetPass2" type="password" autocomplete="new-password"
+               placeholder="Repeat new password" minlength="10" required>
+        <button class="btn btn-primary" type="submit">Set new password</button>
+      </form>
+      <p class="fineprint">This link works once. After resetting, you will be logged
+      out everywhere and can log in with the new password.</p>`;
+    $("#resetForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const st = $("#accountStatus");
+      if ($("#resetPass").value !== $("#resetPass2").value) {
+        status(st, "The two passwords do not match.", true); return;
+      }
+      status(st, "Setting your new password…");
+      try {
+        const d = await api("/api/auth/reset", { method: "POST",
+          body: { token, password: $("#resetPass").value } });
+        me = null; renderAccount(); renderProGate();
+        status(st, d.message);
+      } catch (err) {
+        status(st, err.message, true);
+        if (/not valid|already used|expired/.test(err.message)) renderForgot();
+      }
+    });
   }
 
   function renderProGate() {
@@ -192,22 +249,22 @@
   const PAY = window.TF_PAYMENT || {};
   const ready = (v) => v && !String(v).startsWith("PLACEHOLDER");
   const METHODS = [
-    ["binance-usdt", "Binance USDT (international)", () =>
+    ["binance-usdt", "Binance USDT — BNB Smart Chain (BEP20)", () =>
       ready(PAY.binanceUsdtAddress)
-        ? `Send USDT to this Binance address on network <b>${esc(PAY.binanceNetwork)}</b> only:<br><code>${esc(PAY.binanceUsdtAddress)}</code><br>Wrong network = lost funds. Then paste the transaction ID (TxID) below.`
+        ? `Send <b>USDT</b> to this Binance address — network <b>BNB Smart Chain (BEP20) only</b>:<br><code>${esc(PAY.binanceUsdtAddress)}</code><br>⚠️ Wrong network (TRC20/ERC20/etc.) = funds lost forever. Double-check the network before sending. Then paste the transaction ID (TxID) below.`
         : "Binance USDT details are being set up — email " + esc(PAY.supportEmail) + " and we will send them."],
-    ["payoneer", "Payoneer USD (international)", () =>
-      ready(PAY.payoneerEmail)
-        ? `Send USD to Payoneer: <b>${esc(PAY.payoneerEmail)}</b><br>${esc(PAY.payoneerAccountDetails)}<br>Then paste the payment reference below.`
-        : "Payoneer details are being set up — email " + esc(PAY.supportEmail) + " and we will send them."],
-    ["bkash", "bKash (Bangladesh)", () => mfs("bKash", PAY.bkashNumber)],
-    ["nagad", "Nagad (Bangladesh)", () => mfs("Nagad", PAY.nagadNumber)],
-    ["rocket", "Rocket (Bangladesh)", () => mfs("Rocket", PAY.rocketNumber)],
-    ["upay", "Upay (Bangladesh)", () => mfs("Upay", PAY.upayNumber)],
+    ["payoneer", "Payoneer USD (international) — contact first", () =>
+      `Payoneer payment details are shared privately, not published here. ` +
+      `Email <b>${esc(PAY.supportEmail)}</b> first and we will send you the Payoneer ` +
+      `USD payment details. After paying, come back and paste the payment reference below.`],
+    ["bkash", "bKash Personal (Bangladesh)", () => mfs("bKash", PAY.bkashNumber)],
+    ["nagad", "Nagad Personal (Bangladesh)", () => mfs("Nagad", PAY.nagadNumber)],
+    ["rocket", "Rocket Personal (Bangladesh)", () => mfs("Rocket", PAY.rocketNumber)],
+    ["upay", "Upay Personal (Bangladesh)", () => mfs("Upay", PAY.upayNumber)],
   ];
   function mfs(name, num) {
     return ready(num)
-      ? `${name} <b>Send Money</b> to <code>${esc(num)}</code>, then paste the transaction ID (TrxID) below.`
+      ? `${name} <b>Personal</b> account — <b>Send Money</b> to <code>${esc(num)}</code>, then paste the transaction ID (TrxID) below.`
       : name + " number is being set up — email " + esc(PAY.supportEmail) + " and we will send it.";
   }
   let chosenPlan = "starter";
@@ -280,11 +337,47 @@
         b.addEventListener("click", () => decide(b.dataset.approve, "approve")));
       out.querySelectorAll("[data-reject]").forEach((b) =>
         b.addEventListener("click", () => decide(b.dataset.reject, "reject")));
+      // password-reset requests
+      const rr = await api("/api/admin/reset-requests", { headers: { "x-admin-key": key } })
+        .catch(() => ({ resetRequests: [] }));
+      out.innerHTML += `<h3>Password reset requests</h3>` +
+        (rr.resetRequests.map((q) => `<div class="pro-row">
+          <span><b>${esc(q.email)}</b><br><small>${esc(q.at)} · status: <b>${esc(q.status)}</b></small></span>
+          <span><button class="btn btn-primary btn-small" data-resetlink="${esc(q.email)}"
+            type="button">Generate reset link</button></span>
+        </div>`).join("") || "<p class='fineprint'>No reset requests.</p>") +
+        `<form id="resetLinkForm" class="auth-form">
+           <input id="resetLinkEmail" type="email" placeholder="Account email for a reset link">
+           <button class="btn btn-ghost" type="submit">Generate link</button>
+         </form><p id="resetLinkOut" class="fineprint"></p>`;
+      const genLink = async (email) => {
+        try {
+          const r = await api("/api/admin/reset-link", { method: "POST",
+            headers: { "x-admin-key": key }, body: { email } });
+          $("#resetLinkOut").innerHTML =
+            "Send this link to <b>" + esc(r.email) + "</b> yourself (email/WhatsApp). " +
+            "It works once and expires in " + r.expiresInMinutes + " minutes:<br><code>" +
+            esc(r.link) + "</code>";
+          status(st, "Reset link created for " + r.email);
+        } catch (err) { status(st, err.message, true); }
+      };
+      out.querySelectorAll("[data-resetlink]").forEach((b) =>
+        b.addEventListener("click", () => genLink(b.dataset.resetlink)));
+      $("#resetLinkForm").addEventListener("submit", (e) => {
+        e.preventDefault(); genLink($("#resetLinkEmail").value.trim());
+      });
     } catch (err) { status(st, err.message, true); }
   });
 
   /* ---------- init ---------- */
-  api("/api/auth/me").then((d) => {
-    me = d.user; renderAccount(); renderProGate(); loadHistory();
-  }).catch(() => { renderAccount(); renderProGate(); });
+  const resetToken = new URLSearchParams(location.search).get("reset");
+  if (resetToken) {
+    history.replaceState(null, "", location.pathname + "#pro"); // keep token out of history/referrer
+    renderReset(resetToken); renderProGate();
+    status($("#accountStatus"), "Set a new password for your account.");
+  } else {
+    api("/api/auth/me").then((d) => {
+      me = d.user; renderAccount(); renderProGate(); loadHistory();
+    }).catch(() => { renderAccount(); renderProGate(); });
+  }
 })();

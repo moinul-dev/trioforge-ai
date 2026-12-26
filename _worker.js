@@ -486,11 +486,15 @@ async function currentUser(request, env) {
   if (!env.TF_KV) return null;
   const token = sessionToken(request);
   if (!token) return null;
-  const email = await env.TF_KV.get("sess:" + (await sha256hex(token)));
-  if (!email) return null;
+  const sessRaw = await env.TF_KV.get("sess:" + (await sha256hex(token)));
+  if (!sessRaw) return null;
+  // Session value: JSON {e: email, v: passwordVersion}; legacy = plain email (v0).
+  let email = sessRaw, sessV = 0;
+  try { const p = JSON.parse(sessRaw); if (p && p.e) { email = p.e; sessV = p.v || 0; } } catch {}
   const raw = await env.TF_KV.get("user:" + email);
   if (!raw) return null;
   const user = JSON.parse(raw);
+  if ((user.pwdV || 0) !== sessV) return null; // password was reset → old sessions dead
   user.email = email;
   return user;
 }
@@ -535,6 +539,8 @@ async function handleAuth(request, env, action) {
   if (!body) return json({ error: "Invalid request." }, 400);
   const email = cleanStr(body.email, 254).toLowerCase();
   const password = typeof body.password === "string" ? body.password : "";
+  if (action === "forgot") return handleForgot(request, env, email);
+  if (action === "reset") return handleReset(request, env, body, password);
   if (!validEmail(email)) return json({ error: "Please enter a valid email address." }, 400);
   if (password.length < 10 || password.length > 200)
     return json({ error: "Password must be at least 10 characters." }, 400);
@@ -559,11 +565,81 @@ async function handleAuth(request, env, action) {
 
   const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
   const token = b64(tokenBytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  await env.TF_KV.put("sess:" + (await sha256hex(token)), email, { expirationTtl: 30 * 24 * 3600 });
-  const user = JSON.parse(await env.TF_KV.get("user:" + email));
+  const userRec = JSON.parse(await env.TF_KV.get("user:" + email));
+  await env.TF_KV.put("sess:" + (await sha256hex(token)),
+    JSON.stringify({ e: email, v: userRec.pwdV || 0 }), { expirationTtl: 30 * 24 * 3600 });
+  const user = userRec;
   user.email = email;
   const r = json({ ok: true, user: publicUser(user) });
   r.headers.set("set-cookie", sessionCookie(token, 30 * 24 * 3600));
+  return r;
+}
+
+/* ---------- Password reset ----------
+   No free email-sending route exists on this stack (pages.dev domain,
+   no Email Routing), so delivery is admin-assisted and the UI says so:
+   user requests a reset → request is recorded → owner generates a
+   one-time link in Owner admin and sends it manually. Tokens are
+   256-bit random, stored only as SHA-256, expire in 1 hour, single-use. */
+const RESET_TTL_MS = 60 * 60 * 1000;
+const RESET_GENERIC =
+  "If an account exists for this email, your reset request has been recorded. " +
+  "We send reset links manually, usually within 24 hours — check your inbox (and spam). " +
+  "The link works once and expires 1 hour after it is created.";
+async function makeResetToken(env, email) {
+  const token = b64(crypto.getRandomValues(new Uint8Array(32)))
+    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  await env.TF_KV.put("reset:" + (await sha256hex(token)),
+    JSON.stringify({ email, exp: Date.now() + RESET_TTL_MS }),
+    { expirationTtl: RESET_TTL_MS / 1000 });
+  return token;
+}
+async function handleForgot(request, env, email) {
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  if (rateLimited("forgot-ip:" + ip, 5) || (email && rateLimited("forgot:" + email, 3)))
+    return json({ error: "Too many reset requests. Please wait a few minutes." }, 429);
+  // Generic response always — never reveal whether the account exists.
+  if (validEmail(email) && await env.TF_KV.get("user:" + email)) {
+    await env.TF_KV.put("resetreq:" + email, JSON.stringify(
+      { email, at: new Date().toISOString(), status: "pending" }),
+      { expirationTtl: 7 * 24 * 3600 });
+    let idx = [];
+    try { idx = JSON.parse((await env.TF_KV.get("resetreq:index")) || "[]"); } catch {}
+    if (!idx.includes(email)) {
+      idx.unshift(email);
+      await env.TF_KV.put("resetreq:index", JSON.stringify(idx.slice(0, 100)));
+    }
+  }
+  return json({ ok: true, message: RESET_GENERIC });
+}
+async function handleReset(request, env, body, password) {
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  if (rateLimited("reset-ip:" + ip, 10))
+    return json({ error: "Too many attempts. Please wait a few minutes." }, 429);
+  const token = cleanStr(body.token, 128);
+  if (!/^[A-Za-z0-9_-]{32,128}$/.test(token))
+    return json({ error: "This reset link is not valid. Request a new one below." }, 400);
+  if (password.length < 10 || password.length > 200)
+    return json({ error: "Password must be at least 10 characters." }, 400);
+  const key = "reset:" + (await sha256hex(token));
+  const raw = await env.TF_KV.get(key);
+  if (!raw) return json({ error: "This reset link is not valid or was already used. Request a new one below." }, 400);
+  const rec = JSON.parse(raw);
+  if (!rec.exp || Date.now() > rec.exp) {
+    await env.TF_KV.delete(key);
+    return json({ error: "This reset link has expired (links last 1 hour). Request a new one below." }, 400);
+  }
+  const userRaw = await env.TF_KV.get("user:" + rec.email);
+  if (!userRaw) return json({ error: "This reset link is not valid. Request a new one below." }, 400);
+  await env.TF_KV.delete(key); // single-use: consume before updating
+  const user = JSON.parse(userRaw);
+  user.salt = b64(crypto.getRandomValues(new Uint8Array(16)));
+  user.hash = await hashPassword(password, user.salt);
+  user.pwdV = (user.pwdV || 0) + 1; // kills every existing session
+  await env.TF_KV.put("user:" + rec.email, JSON.stringify(user));
+  await env.TF_KV.delete("resetreq:" + rec.email);
+  const r = json({ ok: true, message: "Password changed. Log in with your new password." });
+  r.headers.set("set-cookie", sessionCookie("", 0));
   return r;
 }
 
@@ -751,9 +827,34 @@ async function handleAdmin(request, env, action) {
     }
     return json({ ok: true, payments: out });
   }
+  if (action === "reset-requests" && request.method === "GET") {
+    let idx = [];
+    try { idx = JSON.parse((await env.TF_KV.get("resetreq:index")) || "[]"); } catch {}
+    const out = [];
+    for (const email of idx.slice(0, 50)) {
+      const raw = await env.TF_KV.get("resetreq:" + email);
+      if (raw) out.push(JSON.parse(raw));
+    }
+    return json({ ok: true, resetRequests: out });
+  }
   if (request.method !== "POST" || !csrfOk(request)) return json({ error: "Invalid request." }, 403);
   const body = await readJson(request);
   if (!body) return json({ error: "Invalid request." }, 400);
+  if (action === "reset-link") {
+    const email = cleanStr(body.email, 254).toLowerCase();
+    if (!validEmail(email) || !(await env.TF_KV.get("user:" + email)))
+      return json({ error: "No account with that email." }, 404);
+    const token = await makeResetToken(env, email);
+    const reqRaw = await env.TF_KV.get("resetreq:" + email);
+    if (reqRaw) {
+      const rec = JSON.parse(reqRaw);
+      rec.status = "link-sent"; rec.linkAt = new Date().toISOString();
+      await env.TF_KV.put("resetreq:" + email, JSON.stringify(rec),
+        { expirationTtl: 7 * 24 * 3600 });
+    }
+    return json({ ok: true, email, expiresInMinutes: RESET_TTL_MS / 60000,
+      link: "https://trioforge-ai.pages.dev/?reset=" + token + "#pro" });
+  }
   if (action === "approve" || action === "reject") {
     const id = cleanStr(body.id, 40);
     const raw = await env.TF_KV.get("pay:" + id);

@@ -87,6 +87,57 @@ r = await call("/api/activate", { cookie: cookie2, body: { code } });
 check("code redeem", r.status === 200 && r.d.user.plan === "starter");
 r = await call("/api/activate", { cookie: cookie2, body: { code } });
 check("code one-time only", r.status === 400);
+// password reset: forgot (generic) -> admin link -> reset -> sessions dead
+r = await call("/api/auth/forgot", { body: { email: "ghost@example.com" } });
+check("forgot unknown email generic 200", r.status === 200 && /If an account exists/.test(r.d.message));
+const genericMsg = r.d.message;
+r = await call("/api/auth/forgot", { body: { email: "buyer@example.com" } });
+check("forgot known email same generic", r.status === 200 && r.d.message === genericMsg);
+r = await call("/api/admin/reset-requests", { method: "GET", headers: { "x-admin-key": "wrong" } });
+check("reset-requests wrong key 401", r.status === 401);
+r = await call("/api/admin/reset-requests", { method: "GET", headers: { "x-admin-key": "test-admin-key-123" } });
+check("admin sees reset request, not ghost",
+  r.status === 200 && r.d.resetRequests.some((q) => q.email === "buyer@example.com" && q.status === "pending") &&
+  !r.d.resetRequests.some((q) => q.email === "ghost@example.com"));
+r = await call("/api/admin/reset-link", { headers: { "x-admin-key": "test-admin-key-123" },
+  body: { email: "ghost@example.com" } });
+check("reset-link unknown account 404", r.status === 404);
+r = await call("/api/admin/reset-link", { headers: { "x-admin-key": "test-admin-key-123" },
+  body: { email: "buyer@example.com" } });
+const resetToken = (r.d.link || "").match(/reset=([A-Za-z0-9_-]+)/)?.[1] || "";
+check("admin reset link issued", r.status === 200 && resetToken.length >= 32, r.d.link);
+check("token stored hashed only", ![...store.keys()].some((k) => k.includes(resetToken)) &&
+  ![...store.values()].some((v) => String(v).includes(resetToken)));
+r = await call("/api/auth/reset", { body: { token: resetToken, password: "short" } });
+check("reset short password 400, token kept", r.status === 400);
+r = await call("/api/auth/reset", { body: { token: "A".repeat(43), password: "brand-new-password-1" } });
+check("reset bad token 400", r.status === 400);
+r = await call("/api/auth/reset", { body: { token: resetToken, password: "brand-new-password-1" } });
+check("reset happy path", r.status === 200 && /Password changed/.test(r.d.message), JSON.stringify(r.d));
+r = await call("/api/auth/reset", { body: { token: resetToken, password: "another-password-22" } });
+check("reset token single-use", r.status === 400);
+r = await call("/api/auth/me", { method: "GET", cookie });
+check("old session invalidated after reset", r.d.user === null);
+r = await call("/api/auth/login", { body: { email: "buyer@example.com", password: "long-password-1" } });
+check("old password rejected", r.status === 401);
+r = await call("/api/auth/login", { body: { email: "buyer@example.com", password: "brand-new-password-1" } });
+check("new password logs in, plan kept", r.status === 200 && r.d.user.plan === "pro");
+// expired token
+r = await call("/api/admin/reset-link", { headers: { "x-admin-key": "test-admin-key-123" },
+  body: { email: "guest@example.com" } });
+const expToken = (r.d.link || "").match(/reset=([A-Za-z0-9_-]+)/)?.[1] || "";
+for (const [k, v] of store) {
+  if (k.startsWith("reset:")) { const rec = JSON.parse(v); rec.exp = Date.now() - 1000; store.set(k, JSON.stringify(rec)); }
+}
+r = await call("/api/auth/reset", { body: { token: expToken, password: "brand-new-password-2" } });
+check("expired token rejected", r.status === 400 && /expired/.test(r.d.error));
+// forgot rate limit (3 per email / 10 min)
+await call("/api/auth/forgot", { body: { email: "flood@example.com" } });
+await call("/api/auth/forgot", { body: { email: "flood@example.com" } });
+await call("/api/auth/forgot", { body: { email: "flood@example.com" } });
+r = await call("/api/auth/forgot", { body: { email: "flood@example.com" } });
+check("forgot rate limited", r.status === 429);
+
 // security headers on page + api
 {
   const res = await worker.fetch(new Request("https://trioforge-ai.pages.dev/"), env);
