@@ -253,3 +253,41 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .workflow-figure{margin:6px 0 26px}
 .workflow-figure img{display:block;width:100%;height:auto;border-radius:22px;box-shadow:var(--shadow)}
 .workflow-figure figcaption{color:var(--muted);font-size:.95rem;text-align:center;margin-top:10px}
+
+/* account + pro + checkout + admin */
+.auth-form{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.auth-form input,.auth-form select{flex:1 1 220px;min-height:46px;padding:10px 14px;
+  border:1.5px solid var(--line);border-radius:12px;font:inherit;background:#fff;color:var(--ink)}
+.account-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:14px 0}
+.plan-badge{background:var(--green);color:#fff;padding:2px 10px;border-radius:999px;font-size:.85rem}
+.pro-lock{background:var(--warn-bg);border:1px solid var(--amber2);border-radius:12px;
+  padding:12px 16px;margin:14px 0}
+.pro-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-top:16px}
+.pro-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:18px;box-shadow:var(--shadow)}
+.pro-card.locked{opacity:.75}
+.pro-card h3{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pro-summary{background:var(--mint);border-radius:12px;padding:10px 14px;margin:10px 0}
+.pro-row{display:flex;gap:12px;align-items:center;justify-content:space-between;
+  padding:8px 0;border-bottom:1px solid var(--line);word-break:break-word}
+.pro-score{font-family:Georgia,serif;font-size:1.3rem;font-weight:700;color:var(--green);
+  min-width:44px;text-align:center}
+.pro-url{flex:1;font-size:.92rem}
+.cmp-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:10px 0}
+.cmp-col{background:var(--cream);border:1px solid var(--line);border-radius:12px;padding:14px}
+.cmp-score{font-family:Georgia,serif;font-size:2.2rem;font-weight:700;color:var(--green)}
+.cmp-score small{font-size:.9rem;color:var(--muted)}
+.cmp-check b{min-width:52px;text-align:right}
+.cmp-check b.win{color:var(--ok)}
+.checkout{background:var(--cream);border:2px solid var(--amber2);border-radius:var(--radius);
+  padding:20px;margin:22px 0}
+.pay-instructions{flex:1 1 100%;background:#fff;border:1px dashed var(--amber);
+  border-radius:12px;padding:12px 16px;word-break:break-all}
+.pay-instructions code{font-size:1.02rem;font-weight:700}
+@media (max-width:640px){.cmp-grid{grid-template-columns:1fr}.auth-form .btn{flex:1 1 100%}}
+@media print{
+  body.printing-report .topbar,body.printing-report #admin,body.printing-report #pricing,
+  body.printing-report .hero form,body.printing-report button{display:none!important}
+}
+.pro-card{position:relative}
+.pro-card .plan-tag{position:static;font-size:.72rem;padding:2px 9px;border-radius:999px}

@@ -31,6 +31,7 @@ const cleanArr = (v, n, len) =>
 /* ---------------- SSRF-safe URL validation ---------------- */
 function isPrivateHost(host) {
   const h = host.toLowerCase().replace(/\.$/, "");
+  if (h === "metadata.google.internal" || h === "metadata" || h === "instance-data") return true;
   if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || h.endsWith(".lan")) return true;
   if (h === "::1" || h.startsWith("[::") || h.startsWith("fe80:") || h.startsWith("fc") && h.includes(":")) return true;
   const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
@@ -42,6 +43,7 @@ function isPrivateHost(host) {
     if (a === 169 && b === 254) return true;
     if (a === 100 && b >= 64 && b <= 127) return true;
   }
+  if (/^0x[0-9a-f]+$/i.test(h) || /^\d+$/.test(h)) return true; // encoded IPs
   if (!h.includes(".")) return true; // bare intranet names
   return false;
 }
@@ -110,10 +112,10 @@ function metaContentAny(html, key) {
 }
 
 /* ---------------- Auditor Agent ---------------- */
-async function handleAudit(request) {
+async function handleAudit(request, internalCall = false) {
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
-  if (rateLimited("audit:" + ip, 30)) return json({ error: "Too many audits in a short time. Please wait a few minutes." }, 429);
+  if (!internalCall && rateLimited("audit:" + ip, 30)) return json({ error: "Too many audits in a short time. Please wait a few minutes." }, 429);
   let body;
   try { body = await request.json(); } catch { return json({ error: "Invalid request." }, 400); }
   const v = validateUrl(body.url);
@@ -442,22 +444,392 @@ async function handleWrite(request, env) {
   return json({ error: "The AI could not finish this brief.", code: "failed", detail: lastErr.slice(0, 160) }, 502);
 }
 
+
+/* ================================================================
+   Accounts + Pro + manual payments (Cloudflare KV: TF_KV)
+   Passwords: PBKDF2-SHA256 (100k) + per-user salt. Sessions:
+   random 256-bit token, only its SHA-256 stored, HttpOnly cookie.
+   No secrets in client code. Admin key = env.ADMIN_KEY (secret).
+   ================================================================ */
+const enc = new TextEncoder();
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (str) => Uint8Array.from(atob(str), (c) => c.charCodeAt(0));
+async function sha256hex(text) {
+  const d = await crypto.subtle.digest("SHA-256", enc.encode(text));
+  return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function hashPassword(password, saltB64) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: unb64(saltB64), iterations: 100000 }, key, 256);
+  return b64(bits);
+}
+function timingSafeEqual(a, b) {
+  const x = enc.encode(String(a || "")), y = enc.encode(String(b || ""));
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] || 0) ^ (y[i] || 0);
+  return diff === 0 && x.length > 0;
+}
+const validEmail = (e) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e) && e.length <= 254;
+async function readJson(request, maxBytes = 8192) {
+  const text = await request.text();
+  if (text.length > maxBytes) return null;
+  try { return JSON.parse(text); } catch { return null; }
+}
+function csrfOk(request) { return request.headers.get("x-tf-client") === "web"; }
+function sessionToken(request) {
+  const cookie = request.headers.get("cookie") || "";
+  const m = cookie.match(/(?:^|;\s*)tf_session=([A-Za-z0-9_-]{32,128})/);
+  return m ? m[1] : "";
+}
+async function currentUser(request, env) {
+  if (!env.TF_KV) return null;
+  const token = sessionToken(request);
+  if (!token) return null;
+  const email = await env.TF_KV.get("sess:" + (await sha256hex(token)));
+  if (!email) return null;
+  const raw = await env.TF_KV.get("user:" + email);
+  if (!raw) return null;
+  const user = JSON.parse(raw);
+  user.email = email;
+  return user;
+}
+function planOf(user) {
+  if (!user || !user.plan || !user.planUntil) return "free";
+  return Date.now() < user.planUntil ? user.plan : "free";
+}
+function publicUser(user) {
+  const plan = planOf(user);
+  return { email: user.email, plan, planUntil: plan === "free" ? null : user.planUntil,
+           memberSince: user.created || null };
+}
+async function requirePlan(request, env, plans) {
+  const user = await currentUser(request, env);
+  if (!user) return { error: json({ error: "Please log in first — Pro tools need an account.", code: "login" }, 401) };
+  if (!plans.includes(planOf(user)))
+    return { error: json({ error: "This is a paid feature. Choose Starter or Pro in Pricing to unlock it.", code: "upgrade" }, 402) };
+  return { user };
+}
+function sessionCookie(token, maxAge) {
+  return `tf_session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+}
+
+async function handleAuth(request, env, action) {
+  if (!env.TF_KV) return json({ error: "Accounts are not configured on this deployment yet." }, 503);
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  if (action === "me") {
+    const user = await currentUser(request, env);
+    return json({ ok: true, user: user ? publicUser(user) : null });
+  }
+  if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  if (!csrfOk(request)) return json({ error: "Invalid request." }, 403);
+  if (action === "logout") {
+    const token = sessionToken(request);
+    if (token) await env.TF_KV.delete("sess:" + (await sha256hex(token)));
+    const r = json({ ok: true });
+    r.headers.set("set-cookie", sessionCookie("", 0));
+    return r;
+  }
+  if (rateLimited("auth:" + ip, 20)) return json({ error: "Too many attempts. Please wait a few minutes." }, 429);
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const email = cleanStr(body.email, 254).toLowerCase();
+  const password = typeof body.password === "string" ? body.password : "";
+  if (!validEmail(email)) return json({ error: "Please enter a valid email address." }, 400);
+  if (password.length < 10 || password.length > 200)
+    return json({ error: "Password must be at least 10 characters." }, 400);
+
+  if (action === "register") {
+    if (await env.TF_KV.get("user:" + email))
+      return json({ error: "An account with this email already exists — log in instead." }, 409);
+    const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
+    const user = { salt, hash: await hashPassword(password, salt),
+                   plan: "free", planUntil: null, created: new Date().toISOString() };
+    await env.TF_KV.put("user:" + email, JSON.stringify(user));
+  } else if (action === "login") {
+    if (rateLimited("login:" + email, 10))
+      return json({ error: "Too many login attempts for this email. Please wait a few minutes." }, 429);
+    const raw = await env.TF_KV.get("user:" + email);
+    // Always run PBKDF2 so timing does not reveal whether the email exists.
+    const salt = raw ? JSON.parse(raw).salt : b64(new Uint8Array(16));
+    const hash = await hashPassword(password, salt);
+    if (!raw || !timingSafeEqual(hash, JSON.parse(raw).hash))
+      return json({ error: "Email or password is incorrect." }, 401);
+  } else return json({ error: "Not found." }, 404);
+
+  const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = b64(tokenBytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  await env.TF_KV.put("sess:" + (await sha256hex(token)), email, { expirationTtl: 30 * 24 * 3600 });
+  const user = JSON.parse(await env.TF_KV.get("user:" + email));
+  user.email = email;
+  const r = json({ ok: true, user: publicUser(user) });
+  r.headers.set("set-cookie", sessionCookie(token, 30 * 24 * 3600));
+  return r;
+}
+
+/* ---------- Pro: full-site audit / competitor compare / history ---------- */
+async function auditInternal(rawUrl) {
+  const req = new Request("https://trioforge-ai.pages.dev/api/audit", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ url: rawUrl }),
+  });
+  const res = await handleAudit(req, true);
+  return { status: res.status, data: await res.json().catch(() => ({})) };
+}
+async function handleFullAudit(request, env) {
+  if (request.method !== "POST" || !csrfOk(request)) return json({ error: "Invalid request." }, 403);
+  const gate = await requirePlan(request, env, ["starter", "pro"]);
+  if (gate.error) return gate.error;
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  if (rateLimited("full:" + ip, 6)) return json({ error: "Too many full-site audits. Please wait a few minutes." }, 429);
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const maxPages = planOf(gate.user) === "pro" ? 20 : 10;
+  const home = await auditInternal(body.url);
+  if (!home.data.ok) return json({ error: home.data.error || "Could not audit that site." }, home.status);
+  const origin = home.data.origin, host = home.data.hostname;
+  // Discover pages from sitemap (same host only, every URL re-validated)
+  let urls = [home.data.finalUrl];
+  try {
+    const sm = await fetchCapped(origin + "/sitemap.xml", { timeoutMs: 8000, maxBytes: 500000 });
+    if (sm.res.status === 200) {
+      const locs = [...sm.text.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((m) => decodeEntities(m[1]));
+      for (const loc of locs) {
+        if (urls.length >= maxPages) break;
+        const v = validateUrl(loc);
+        if (v.error || v.url.hostname !== host) continue;
+        if (!urls.includes(v.url.toString())) urls.push(v.url.toString());
+      }
+    }
+  } catch {}
+  const pages = [{ url: home.data.finalUrl, score: home.data.score, grade: home.data.grade,
+                   counts: home.data.counts, title: home.data.page.title }];
+  for (const u of urls.slice(1)) {
+    const r = await auditInternal(u);
+    if (r.data.ok) pages.push({ url: r.data.finalUrl, score: r.data.score, grade: r.data.grade,
+      counts: r.data.counts, title: r.data.page.title,
+      problems: r.data.checks.filter((c) => c.status !== "pass").map((c) => c.label).slice(0, 6) });
+    else pages.push({ url: u, score: null, error: r.data.error || "Could not fetch." });
+  }
+  const scored = pages.filter((p) => typeof p.score === "number");
+  const average = scored.length ? Math.round(scored.reduce((s, p) => s + p.score, 0) / scored.length) : null;
+  await saveHistory(env, gate.user.email, { hostname: host, url: home.data.finalUrl,
+    score: home.data.score, average, pages: scored.length, kind: "full", at: new Date().toISOString() });
+  return json({ ok: true, hostname: host, homeScore: home.data.score, average,
+    pagesAudited: scored.length, pages, maxPages,
+    note: "Pages come from your sitemap.xml (same host only). No sitemap = homepage only." });
+}
+async function handleCompare(request, env) {
+  if (request.method !== "POST" || !csrfOk(request)) return json({ error: "Invalid request." }, 403);
+  const gate = await requirePlan(request, env, ["pro"]);
+  if (gate.error) return gate.error;
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  if (rateLimited("compare:" + ip, 10)) return json({ error: "Too many comparisons. Please wait a few minutes." }, 429);
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const [a, b] = await Promise.all([auditInternal(body.urlA), auditInternal(body.urlB)]);
+  if (!a.data.ok) return json({ error: "Your site: " + (a.data.error || "could not audit.") }, a.status);
+  if (!b.data.ok) return json({ error: "Competitor site: " + (b.data.error || "could not audit.") }, b.status);
+  const slim = (d) => ({ hostname: d.hostname, finalUrl: d.finalUrl, score: d.score, grade: d.grade,
+    counts: d.counts, responseMs: d.responseMs,
+    categories: ["Technical", "On-page", "Social & Schema"].map((cat) => {
+      const cs = d.checks.filter((c) => c.category === cat);
+      return { category: cat, earned: cs.reduce((s, c) => s + c.earned, 0),
+               max: cs.reduce((s, c) => s + c.max, 0) };
+    }),
+    checks: d.checks.map((c) => ({ label: c.label, status: c.status, earned: c.earned, max: c.max })) });
+  return json({ ok: true, a: slim(a.data), b: slim(b.data),
+    winner: a.data.score === b.data.score ? "tie" : a.data.score > b.data.score ? "a" : "b" });
+}
+async function saveHistory(env, email, entry) {
+  if (!env.TF_KV) return;
+  const key = "hist:" + email;
+  let arr = [];
+  try { arr = JSON.parse((await env.TF_KV.get(key)) || "[]"); } catch {}
+  arr.unshift(entry);
+  await env.TF_KV.put(key, JSON.stringify(arr.slice(0, 100)));
+}
+async function handleHistory(request, env) {
+  const gate = await requirePlan(request, env, ["starter", "pro"]);
+  if (gate.error) return gate.error;
+  if (request.method === "GET") {
+    let arr = [];
+    try { arr = JSON.parse((await env.TF_KV.get("hist:" + gate.user.email)) || "[]"); } catch {}
+    return json({ ok: true, history: arr });
+  }
+  if (request.method === "POST" && csrfOk(request)) {
+    const body = await readJson(request);
+    if (!body) return json({ error: "Invalid request." }, 400);
+    const score = Number(body.score);
+    if (!Number.isFinite(score) || score < 0 || score > 100) return json({ error: "Invalid score." }, 400);
+    await saveHistory(env, gate.user.email, {
+      hostname: cleanStr(body.hostname, 120), url: cleanStr(body.url, 500),
+      score: Math.round(score), kind: "homepage", at: new Date().toISOString() });
+    return json({ ok: true });
+  }
+  return json({ error: "Method not allowed." }, 405);
+}
+
+/* ---------- Manual payments + activation + admin ---------- */
+const PLANS = { starter: { usd: 19, bdt: 499, days: 30 }, pro: { usd: 29, bdt: 999, days: 30 } };
+const PAY_METHODS = ["binance-usdt", "payoneer", "bkash", "nagad", "rocket", "upay"];
+async function handlePaySubmit(request, env) {
+  if (request.method !== "POST" || !csrfOk(request)) return json({ error: "Invalid request." }, 403);
+  if (!env.TF_KV) return json({ error: "Payments are not configured on this deployment yet." }, 503);
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  if (rateLimited("pay:" + ip, 8)) return json({ error: "Too many submissions. Please wait a few minutes." }, 429);
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const plan = cleanStr(body.plan, 20).toLowerCase();
+  const method = cleanStr(body.method, 30).toLowerCase();
+  const txid = cleanStr(body.txid, 120);
+  const user = await currentUser(request, env);
+  const email = (user ? user.email : cleanStr(body.email, 254).toLowerCase());
+  if (!PLANS[plan]) return json({ error: "Please choose Starter or Pro." }, 400);
+  if (!PAY_METHODS.includes(method)) return json({ error: "Please choose a payment method." }, 400);
+  if (txid.length < 4) return json({ error: "Please enter the transaction ID from your payment." }, 400);
+  if (!validEmail(email)) return json({ error: "Please enter a valid email — your plan is activated on this email." }, 400);
+  const id = "pay_" + [...crypto.getRandomValues(new Uint8Array(9))]
+    .map((x) => x.toString(16).padStart(2, "0")).join("");
+  const record = { id, plan, method, txid, email, status: "pending",
+                   amount: method === "binance-usdt" || method === "payoneer"
+                     ? "$" + PLANS[plan].usd : "৳" + PLANS[plan].bdt,
+                   at: new Date().toISOString() };
+  await env.TF_KV.put("pay:" + id, JSON.stringify(record));
+  let idx = [];
+  try { idx = JSON.parse((await env.TF_KV.get("pay:index")) || "[]"); } catch {}
+  idx.unshift(id);
+  await env.TF_KV.put("pay:index", JSON.stringify(idx.slice(0, 200)));
+  return json({ ok: true, id, message:
+    "Payment received for checking. After manual verification your plan activates on " + email +
+    " (usually within 24 hours). Keep your transaction ID safe." });
+}
+async function activatePlan(env, email, plan) {
+  const raw = await env.TF_KV.get("user:" + email);
+  if (!raw) return false;
+  const user = JSON.parse(raw);
+  const base = Math.max(Date.now(), user.planUntil || 0);
+  user.plan = plan;
+  user.planUntil = base + PLANS[plan].days * 24 * 3600 * 1000;
+  await env.TF_KV.put("user:" + email, JSON.stringify(user));
+  return true;
+}
+async function handleActivate(request, env) {
+  if (request.method !== "POST" || !csrfOk(request)) return json({ error: "Invalid request." }, 403);
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: "Log in first, then enter your activation code.", code: "login" }, 401);
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  if (rateLimited("activate:" + ip, 10)) return json({ error: "Too many attempts. Please wait a few minutes." }, 429);
+  const body = await readJson(request);
+  const code = cleanStr(body && body.code, 64).toUpperCase();
+  if (code.length < 8) return json({ error: "That code does not look right." }, 400);
+  const key = "code:" + (await sha256hex(code));
+  const raw = await env.TF_KV.get(key);
+  if (!raw) return json({ error: "This code is not valid or was already used." }, 400);
+  const { plan } = JSON.parse(raw);
+  await env.TF_KV.delete(key); // one-time use
+  await activatePlan(env, user.email, plan);
+  const fresh = JSON.parse(await env.TF_KV.get("user:" + user.email));
+  fresh.email = user.email;
+  return json({ ok: true, user: publicUser(fresh) });
+}
+function adminOk(request, env) {
+  return !!(env.ADMIN_KEY && timingSafeEqual(request.headers.get("x-admin-key") || "", env.ADMIN_KEY));
+}
+async function handleAdmin(request, env, action) {
+  if (!env.TF_KV) return json({ error: "Not configured." }, 503);
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  if (rateLimited("admin:" + ip, 30)) return json({ error: "Too many attempts." }, 429);
+  if (!adminOk(request, env)) return json({ error: "Not authorised." }, 401);
+  if (action === "payments" && request.method === "GET") {
+    let idx = [];
+    try { idx = JSON.parse((await env.TF_KV.get("pay:index")) || "[]"); } catch {}
+    const out = [];
+    for (const id of idx.slice(0, 50)) {
+      const raw = await env.TF_KV.get("pay:" + id);
+      if (raw) out.push(JSON.parse(raw));
+    }
+    return json({ ok: true, payments: out });
+  }
+  if (request.method !== "POST" || !csrfOk(request)) return json({ error: "Invalid request." }, 403);
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  if (action === "approve" || action === "reject") {
+    const id = cleanStr(body.id, 40);
+    const raw = await env.TF_KV.get("pay:" + id);
+    if (!raw) return json({ error: "Payment not found." }, 404);
+    const rec = JSON.parse(raw);
+    if (rec.status !== "pending") return json({ error: "Already " + rec.status + "." }, 409);
+    rec.status = action === "approve" ? "approved" : "rejected";
+    rec.decidedAt = new Date().toISOString();
+    let code = null;
+    if (action === "approve") {
+      const done = await activatePlan(env, rec.email, rec.plan);
+      if (!done) { // buyer has no account yet → one-time activation code
+        code = "TF-" + [...crypto.getRandomValues(new Uint8Array(8))]
+          .map((x) => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[x % 31]).join("").replace(/(.{4})(.{4})/, "$1-$2");
+        await env.TF_KV.put("code:" + (await sha256hex(code)),
+          JSON.stringify({ plan: rec.plan, email: rec.email, at: rec.decidedAt }),
+          { expirationTtl: 90 * 24 * 3600 });
+      }
+    }
+    await env.TF_KV.put("pay:" + id, JSON.stringify(rec));
+    return json({ ok: true, payment: rec, activationCode: code });
+  }
+  if (action === "make-code") {
+    const plan = cleanStr(body.plan, 20).toLowerCase();
+    if (!PLANS[plan]) return json({ error: "Choose starter or pro." }, 400);
+    const code = "TF-" + [...crypto.getRandomValues(new Uint8Array(8))]
+      .map((x) => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[x % 31]).join("").replace(/(.{4})(.{4})/, "$1-$2");
+    await env.TF_KV.put("code:" + (await sha256hex(code)),
+      JSON.stringify({ plan, at: new Date().toISOString() }), { expirationTtl: 90 * 24 * 3600 });
+    return json({ ok: true, code, plan });
+  }
+  return json({ error: "Not found." }, 404);
+}
+
 const SECURITY_HEADERS = {
+  "content-security-policy":
+    "default-src 'self'; script-src 'self' 'sha256-ENCLltRWOPq6o3Mhil6Ea3LQ8cklQBvjThpM59e7Qy8='; " +
+    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; " +
+    "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; " +
+    "manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests",
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
-  "x-frame-options": "SAMEORIGIN",
-  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+  "x-frame-options": "DENY",
+  "cross-origin-opener-policy": "same-origin",
+  "cross-origin-resource-policy": "same-origin",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
 };
+
+async function routeApi(request, env, url) {
+    if (url.pathname === "/api/audit") return handleAudit(request);
+    if (url.pathname === "/api/write") return handleWrite(request, env);
+    if (url.pathname.startsWith("/api/auth/"))
+      return handleAuth(request, env, url.pathname.slice("/api/auth/".length));
+    if (url.pathname === "/api/full-audit") return handleFullAudit(request, env);
+    if (url.pathname === "/api/compare") return handleCompare(request, env);
+    if (url.pathname === "/api/history") return handleHistory(request, env);
+    if (url.pathname === "/api/pay/submit") return handlePaySubmit(request, env);
+    if (url.pathname === "/api/activate") return handleActivate(request, env);
+    if (url.pathname.startsWith("/api/admin/"))
+      return handleAdmin(request, env, url.pathname.slice("/api/admin/".length));
+    if (url.pathname === "/api/health") {
+      return json({ ok: true, ai: !!(env.AI && env.AI.run), accounts: !!env.TF_KV, service: "TrioForge AI" });
+    }
+    if (url.pathname.startsWith("/api/")) return json({ error: "Not found." }, 404);
+}
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/audit") return handleAudit(request);
-    if (url.pathname === "/api/write") return handleWrite(request, env);
-    if (url.pathname === "/api/health") {
-      return json({ ok: true, ai: !!(env.AI && env.AI.run), service: "TrioForge AI" });
+    if (url.pathname.startsWith("/api/")) {
+      const r = await routeApi(request, env, url);
+      const h = new Headers(r.headers);
+      for (const [k, v] of Object.entries(SECURITY_HEADERS)) h.set(k, v);
+      return new Response(r.body, { status: r.status, headers: h });
     }
-    if (url.pathname.startsWith("/api/")) return json({ error: "Not found." }, 404);
     let res = await env.ASSETS.fetch(request);
     if (res.status === 404 && request.method === "GET" && !/\.[a-z0-9]+$/i.test(url.pathname)) {
       res = await env.ASSETS.fetch(new Request(new URL("/index.html", url), request));

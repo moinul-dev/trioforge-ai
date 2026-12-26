@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TrioForge AI — Your 3-Agent AI SEO Team | Free Website SEO Audit</title>
-<meta name="description" content="Free AI SEO team: real website audit, copy-paste fix code, and content briefs in 12 languages. No login, no fake numbers — try it in one tap.">
+<meta name="description" content="Free AI SEO team: real website audit, copy-paste fix code, and content briefs in 12 languages. Homepage audit free, no fake numbers — try it in one tap.">
 <link rel="canonical" href="https://trioforge-ai.pages.dev/">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="website">
@@ -37,11 +37,11 @@
   </a>
   <nav class="topnav" aria-label="Sections">
     <a href="#auditor">Auditor</a><a href="#fixer">Fixer</a><a href="#writer">Writer</a>
-    <a href="#gsc">Search Console</a><a href="#tasks">Tasks</a><a href="#pricing">Pricing</a>
+    <a href="#gsc">Search Console</a><a href="#tasks">Tasks</a><a href="#pro">Pro tools</a><a href="#pricing">Pricing</a>
   </nav>
   <div class="top-actions">
     <button id="langToggle" class="lang-toggle" type="button" aria-label="Toggle guidance language">বাংলা</button>
-    <span class="free-badge">Free MVP · No login</span>
+    <span class="free-badge" id="planBadge">Free · login for Pro</span>
   </div>
 </header>
 
@@ -62,7 +62,7 @@
         <li><b>2</b><span data-en="See your score &amp; what to fix" data-bn="স্কোর আর কী ঠিক করতে হবে দেখো">See your score &amp; what to fix</span></li>
         <li><b>3</b><span data-en="Copy the fix code, paste it in" data-bn="ফিক্স কোড কপি করে বসিয়ে দাও">Copy the fix code, paste it in</span></li>
       </ol>
-      <p class="privacy-line">🔒 <span data-en="Private by design: audits check only the public page you enter, your Search Console CSV is read inside your browser and never uploaded, and your tasks/history stay on your device. No account, no password, nothing to install." data-bn="প্রাইভেসি: অডিট শুধু তুমি যে পাবলিক পেজ দাও সেটাই চেক করে, Search Console CSV তোমার ব্রাউজারেই পড়া হয়, কোথাও আপলোড হয় না, টাস্ক/ইতিহাস তোমার ডিভাইসেই থাকে। অ্যাকাউন্ট নেই, পাসওয়ার্ড নেই।">Private by design: audits check only the public page you enter, your Search Console CSV is read inside your browser and never uploaded, and your tasks/history stay on your device. No account, no password, nothing to install.</span></p>
+      <p class="privacy-line">🔒 <span data-en="Private by design: audits check only the public page you enter, your Search Console CSV is read inside your browser and never uploaded, and your tasks stay on your device. Free tools need no account; Pro accounts store only your email, a hashed password, plan and score history." data-bn="প্রাইভেসি: অডিট শুধু তুমি যে পাবলিক পেজ দাও সেটাই চেক করে, Search Console CSV তোমার ব্রাউজারেই পড়া হয়, কোথাও আপলোড হয় না, টাস্ক/ইতিহাস তোমার ডিভাইসেই থাকে। অ্যাকাউন্ট নেই, পাসওয়ার্ড নেই।">Private by design: audits check only the public page you enter, your Search Console CSV is read inside your browser and never uploaded, and your tasks stay on your device. Free tools need no account; Pro accounts store only your email, a hashed password, plan and score history.</span></p>
     </div>
 
     <div class="audit-card" id="auditCard">
@@ -125,7 +125,7 @@
       <span class="agent-avatar av-fixer" aria-hidden="true">F</span>
       <div>
         <h2>2 · Fixer Agent</h2>
-        <p data-en="Copy-paste fix code built from your actual audit. This MVP hands you the code — automatic GitHub pull-requests are a planned Pro step, not live yet." data-bn="তোমার আসল অডিট থেকে তৈরি copy-paste ফিক্স কোড। এই MVP কোডটা হাতে দেয় — অটোমেটিক GitHub pull-request পরের Pro ধাপ, এখনো লাইভ না।">Copy-paste fix code built from your actual audit. This MVP hands you the code — automatic GitHub pull-requests are a planned Pro step, not live yet.</p>
+        <p data-en="Copy-paste fix code built from your actual audit. This MVP hands you the code — automatic GitHub pull-requests are a later step, not live yet." data-bn="তোমার আসল অডিট থেকে তৈরি copy-paste ফিক্স কোড। এই MVP কোডটা হাতে দেয় — অটোমেটিক GitHub pull-request পরের Pro ধাপ, এখনো লাইভ না।">Copy-paste fix code built from your actual audit. This MVP hands you the code — automatic GitHub pull-requests are a later step, not live yet.</p>
       </div>
     </div>
     <div id="fixerBody">
@@ -245,16 +245,66 @@
     </div>
   </section>
 
+
+  <!-- ACCOUNT + PRO TOOLS -->
+  <section class="panel" id="pro">
+    <h2>Account &amp; Pro tools</h2>
+    <p class="lede-sm">Homepage audit above stays free. Full-site audit, competitor comparison,
+    saved score history and PDF reports are for Starter/Pro members.</p>
+    <div id="accountBox"></div>
+    <p id="accountStatus" class="status" role="status" aria-live="polite"></p>
+    <p id="proLock" class="pro-lock">🔒 Pro tools are locked on the free plan —
+      <a href="#pricing">see Starter ($19/৳499) and Pro ($29/৳999)</a>. Pay by Binance USDT,
+      Payoneer, bKash, Nagad, Rocket or Upay; activation after manual checking, usually within 24 hours.</p>
+
+    <div class="pro-grid">
+      <div class="pro-card" data-pro>
+        <h3>Full-site audit <span class="plan-tag">Starter+</span></h3>
+        <p>Not just the homepage — we crawl your sitemap and audit up to 10 pages
+        (20 on Pro), with a site-average score.</p>
+        <form id="fullAuditForm" class="auth-form">
+          <input id="fullUrl" type="text" inputmode="url" placeholder="your-website.com" required>
+          <button class="btn btn-primary" type="submit">Run full-site audit</button>
+        </form>
+        <p id="fullStatus" class="status" role="status" aria-live="polite"></p>
+        <div id="fullResult" hidden></div>
+      </div>
+
+      <div class="pro-card" data-pro>
+        <h3>Competitor comparison <span class="plan-tag">Pro</span></h3>
+        <p>Your site vs a competitor, check by check — see exactly where they beat you.</p>
+        <form id="compareForm" class="auth-form">
+          <input id="cmpA" type="text" inputmode="url" placeholder="your-website.com" required>
+          <input id="cmpB" type="text" inputmode="url" placeholder="competitor.com" required>
+          <button class="btn btn-primary" type="submit">Compare sites</button>
+        </form>
+        <p id="compareStatus" class="status" role="status" aria-live="polite"></p>
+        <div id="compareResult" hidden></div>
+      </div>
+
+      <div class="pro-card" data-pro>
+        <h3>Score history &amp; weekly re-check <span class="plan-tag">Starter+</span></h3>
+        <p>Every full-site audit is saved to your account. Sites not checked for 7+ days
+        are flagged “weekly re-check due” with a one-tap re-check. (Automatic background
+        re-checks and email alerts are not live yet — we will not pretend they are.)</p>
+        <button class="btn btn-ghost" id="historyBtn" type="button">Show my score history</button>
+        <button class="btn btn-ghost" id="pdfReportBtn" type="button">⬇ PDF report</button>
+        <p id="historyStatus" class="status" role="status" aria-live="polite"></p>
+        <div id="historyResult"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- PRICING -->
   <section class="panel pricing" id="pricing">
-    <h2 data-en="Honest pricing, when Pro launches" data-bn="Pro চালু হলে সৎ দাম">Honest pricing, when Pro launches</h2>
-    <p class="lede-sm" data-en="The MVP above is free and needs no login. Paid plans are planned — not live yet, no card is taken here. Join the waitlist by email and you'll hear first." data-bn="উপরের MVP ফ্রি, লগইনও লাগে না। পেইড প্ল্যান পরিকল্পনায় আছে — এখনো লাইভ না, এখানে কার্ড নেওয়া হয় না। ইমেইলে waitlist-এ যোগ দিলে সবার আগে জানবে।">The MVP above is free and needs no login. Paid plans are planned — not live yet, no card is taken here. Join the waitlist by email and you'll hear first.</p>
+    <h2 data-en="Honest pricing — Pro is live" data-bn="Pro চালু হলে সৎ দাম">Honest pricing — Pro is live</h2>
+    <p class="lede-sm" data-en="Homepage audit, Fixer and Writer stay free. Starter/Pro unlock the Pro tools above for 30 days. No card needed: pay by Binance USDT, Payoneer, bKash, Nagad, Rocket or Upay, submit your transaction ID, and we activate after manual checking (usually within 24 hours)." data-bn="উপরের MVP ফ্রি, লগইনও লাগে না। পেইড প্ল্যান পরিকল্পনায় আছে — এখনো লাইভ না, এখানে কার্ড নেওয়া হয় না। ইমেইলে waitlist-এ যোগ দিলে সবার আগে জানবে।">Homepage audit, Fixer and Writer stay free. Starter/Pro unlock the Pro tools above for 30 days. No card needed: pay by Binance USDT, Payoneer, bKash, Nagad, Rocket or Upay, submit your transaction ID, and we activate after manual checking (usually within 24 hours).</p>
     <div class="price-grid">
       <article class="price-card">
         <h3>Free MVP</h3>
         <p class="price">$0 <small>/ forever · ৳0</small></p>
         <ul>
-          <li>Unlimited homepage audits</li>
+          <li>Homepage audits (fair-use rate limit)</li>
           <li>Fixer copy-paste code</li>
           <li>Writer briefs in 12 languages (free AI quota)</li>
           <li>GSC CSV opportunities</li>
@@ -263,33 +313,60 @@
         <a class="btn btn-ghost" href="/#auditor">Use it now ↑</a>
       </article>
       <article class="price-card featured">
-        <span class="plan-tag">Planned · Most wanted</span>
+        <span class="plan-tag">Most wanted</span>
         <h3>Starter</h3>
         <p class="price">$19 <small>/ month · or ৳499</small></p>
         <ul>
           <li>Everything in Free</li>
-          <li>3 websites, weekly auto re-audit</li>
-          <li>Score-drop email alerts</li>
-          <li>More Writer briefs in 12 languages</li>
-          <li>Saved history across devices</li>
+          <li>Full-site audit — up to 10 pages</li>
+          <li>Saved score history + weekly re-check reminders</li>
+          <li>PDF report download</li>
+          <li>30 days, renew anytime</li>
         </ul>
-        <a class="btn btn-primary" href="mailto:moinulislammohabbat723@gmail.com?subject=TrioForge%20AI%20waitlist%20%E2%80%94%20Starter%20(%E0%A7%B3499)&body=Hi%20Moinul%2C%0A%0APlease%20add%20me%20to%20the%20TrioForge%20AI%20Starter%20waitlist.%0AMy%20website%3A%20%0A%0AThanks!">Join Starter waitlist</a>
+        <button class="btn btn-primary" type="button" data-buy="starter">Buy Starter — $19 / ৳499</button>
       </article>
       <article class="price-card">
-        <span class="plan-tag">Planned</span>
+        <span class="plan-tag">For agencies</span>
         <h3>Pro</h3>
         <p class="price">$29 <small>/ month · or ৳999</small></p>
         <ul>
           <li>Everything in Starter</li>
-          <li>10 websites + competitor snapshot</li>
-          <li>Fixer auto pull-requests on GitHub</li>
-          <li>Direct Search Console connection</li>
+          <li>Competitor comparison, check by check</li>
+          <li>Full-site audit — up to 20 pages</li>
           <li>Client-ready PDF reports</li>
+          <li>30 days, renew anytime</li>
         </ul>
-        <a class="btn btn-ghost" href="mailto:moinulislammohabbat723@gmail.com?subject=TrioForge%20AI%20waitlist%20%E2%80%94%20Pro%20(%E0%A7%B3999)&body=Hi%20Moinul%2C%0A%0APlease%20add%20me%20to%20the%20TrioForge%20AI%20Pro%20waitlist.%0AMy%20website%3A%20%0A%0AThanks!">Join Pro waitlist</a>
+        <button class="btn btn-primary" type="button" data-buy="pro">Buy Pro — $29 / ৳999</button>
       </article>
     </div>
+
+    <div id="checkoutBox" class="checkout" hidden>
+      <h3 id="checkoutTitle">Buy Starter</h3>
+      <p class="lede-sm">1) Pay using one method below. 2) Paste the transaction ID and the
+      email of your TrioForge account. 3) We check manually and activate — usually within 24 hours.
+      No account yet? Create a free one above first, or we will email you an activation code.</p>
+      <form id="payForm" class="auth-form">
+        <select id="payMethod" aria-label="Payment method"></select>
+        <p id="payInstructions" class="pay-instructions"></p>
+        <input id="payTxid" type="text" placeholder="Transaction ID (TxID / TrxID / reference)" required autocomplete="off">
+        <input id="payEmail" type="email" placeholder="Your TrioForge account email" autocomplete="email">
+        <button class="btn btn-primary" type="submit">Submit payment for checking</button>
+      </form>
+      <p id="payStatus" class="status" role="status" aria-live="polite"></p>
+    </div>
     <p class="fineprint center">Built by <a href="https://moinul-studio.pages.dev" target="_blank" rel="noopener">Moinul Studio</a> · SEO takes weeks to months — no tool can honestly promise rankings or revenue, and neither do we.</p>
+  </section>
+
+  <!-- OWNER ADMIN (key required, nothing shown without it) -->
+  <section class="panel" id="admin">
+    <h2>Owner admin</h2>
+    <p class="lede-sm">For the site owner only: review manual payments and approve activation.</p>
+    <form id="adminForm" class="auth-form">
+      <input id="adminKey" type="password" placeholder="Admin key" autocomplete="off" required>
+      <button class="btn btn-ghost" type="submit">Load payments</button>
+    </form>
+    <p id="adminStatus" class="status" role="status" aria-live="polite"></p>
+    <div id="adminResult"></div>
   </section>
 </main>
 
@@ -298,6 +375,8 @@
 </footer>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script src="/config.js" defer></script>
 <script src="/app.js" defer></script>
+<script src="/pro.js" defer></script>
 </body>
 </html>

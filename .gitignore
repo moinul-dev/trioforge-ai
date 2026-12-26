@@ -22,3 +22,5 @@ tmp/
 *.backup-*
 .DS_Store
 Thumbs.db
+
+.admin-key
