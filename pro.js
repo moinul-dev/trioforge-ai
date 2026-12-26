@@ -31,19 +31,45 @@
     if (!box) return;
     if (!me) {
       box.innerHTML = `
+      <div class="auth-wrap"><div class="auth-card">
+        <div class="auth-brand">
+          <span class="brand-mark" aria-hidden="true"><i class="dot d1"></i><i class="dot d2"></i><i class="dot d3"></i></span>
+          <h3 id="authTitle">Welcome back</h3>
+          <p id="authSub">Log in to your TrioForge account</p>
+        </div>
+        <div class="auth-tabs" role="tablist" aria-label="Log in or create account">
+          <button type="button" role="tab" data-mode="login" aria-selected="true">Log in</button>
+          <button type="button" role="tab" data-mode="register" aria-selected="false">Create account</button>
+        </div>
         <form id="authForm" class="auth-form">
-          <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
-          <input id="authPass" type="password" autocomplete="current-password"
-                 placeholder="Password (10+ characters)" minlength="10" required>
-          <button class="btn btn-primary" type="submit" data-mode="login">Log in</button>
-          <button class="btn btn-ghost" type="submit" data-mode="register">Create free account</button>
+          <div class="auth-field">
+            <label for="authEmail">Email</label>
+            <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
+          </div>
+          <div class="auth-field">
+            <label for="authPass">Password</label>
+            <input id="authPass" type="password" autocomplete="current-password"
+                   placeholder="Password (10+ characters)" minlength="10" required>
+          </div>
+          <button class="btn btn-primary" type="submit" id="authSubmit">Log in</button>
         </form>
-        <p class="fineprint">Free account = your plan, score history and Pro tools live here.
-        Passwords are stored only as a strong hash — we never see them.
-        <button class="link-btn" id="forgotLink" type="button">Forgot password?</button></p>`;
+        <p class="auth-alt"><button class="link-btn" id="forgotLink" type="button">Forgot password?</button></p>
+        <p class="fineprint" style="text-align:center">Free account = your plan, score history and Pro tools live here.
+        Passwords are stored only as a strong hash — we never see them.</p>
+      </div></div>`;
       let mode = "login";
       box.querySelectorAll("button[data-mode]").forEach((b) =>
-        b.addEventListener("click", () => { mode = b.dataset.mode; }));
+        b.addEventListener("click", () => {
+          mode = b.dataset.mode;
+          box.querySelectorAll("button[data-mode]").forEach((x) =>
+            x.setAttribute("aria-selected", x === b ? "true" : "false"));
+          $("#authTitle").textContent = mode === "login" ? "Welcome back" : "Create your free account";
+          $("#authSub").textContent = mode === "login"
+            ? "Log in to your TrioForge account"
+            : "Free forever — upgrade to Starter/Pro anytime";
+          $("#authSubmit").textContent = mode === "login" ? "Log in" : "Create free account";
+          $("#authPass").autocomplete = mode === "login" ? "current-password" : "new-password";
+        }));
       $("#authForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const st = $("#accountStatus");
@@ -90,14 +116,24 @@
   function renderForgot() {
     const box = $("#accountBox");
     box.innerHTML = `
-      <form id="forgotForm" class="auth-form">
-        <input id="forgotEmail" type="email" autocomplete="email"
-               placeholder="Your account email" required>
-        <button class="btn btn-primary" type="submit">Request password reset</button>
-        <button class="btn btn-ghost" id="forgotBack" type="button">Back to log in</button>
-      </form>
-      <p class="fineprint">We send reset links manually (usually within 24 hours) —
-      the link works once and expires 1 hour after it is created.</p>`;
+      <div class="auth-wrap"><div class="auth-card">
+        <div class="auth-brand">
+          <span class="brand-mark" aria-hidden="true"><i class="dot d1"></i><i class="dot d2"></i><i class="dot d3"></i></span>
+          <h3>Forgot your password?</h3>
+          <p>Enter your account email and we will send you a reset link.</p>
+        </div>
+        <form id="forgotForm" class="auth-form">
+          <div class="auth-field">
+            <label for="forgotEmail">Email</label>
+            <input id="forgotEmail" type="email" autocomplete="email"
+                   placeholder="Your account email" required>
+          </div>
+          <button class="btn btn-primary" type="submit">Request password reset</button>
+          <button class="btn btn-ghost" id="forgotBack" type="button">Back to log in</button>
+        </form>
+        <p class="fineprint" style="text-align:center">We send reset links manually (usually within 24 hours) —
+        the link works once and expires 1 hour after it is created.</p>
+      </div></div>`;
     $("#forgotBack").addEventListener("click", renderAccount);
     $("#forgotForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -114,15 +150,28 @@
   function renderReset(token) {
     const box = $("#accountBox");
     box.innerHTML = `
-      <form id="resetForm" class="auth-form">
-        <input id="resetPass" type="password" autocomplete="new-password"
-               placeholder="New password (10+ characters)" minlength="10" required>
-        <input id="resetPass2" type="password" autocomplete="new-password"
-               placeholder="Repeat new password" minlength="10" required>
-        <button class="btn btn-primary" type="submit">Set new password</button>
-      </form>
-      <p class="fineprint">This link works once. After resetting, you will be logged
-      out everywhere and can log in with the new password.</p>`;
+      <div class="auth-wrap"><div class="auth-card">
+        <div class="auth-brand">
+          <span class="brand-mark" aria-hidden="true"><i class="dot d1"></i><i class="dot d2"></i><i class="dot d3"></i></span>
+          <h3>Set a new password</h3>
+          <p>Choose a strong password for your TrioForge account.</p>
+        </div>
+        <form id="resetForm" class="auth-form">
+          <div class="auth-field">
+            <label for="resetPass">New password</label>
+            <input id="resetPass" type="password" autocomplete="new-password"
+                   placeholder="New password (10+ characters)" minlength="10" required>
+          </div>
+          <div class="auth-field">
+            <label for="resetPass2">Repeat new password</label>
+            <input id="resetPass2" type="password" autocomplete="new-password"
+                   placeholder="Repeat new password" minlength="10" required>
+          </div>
+          <button class="btn btn-primary" type="submit">Set new password</button>
+        </form>
+        <p class="fineprint" style="text-align:center">This link works once. After resetting, you will be logged
+        out everywhere and can log in with the new password.</p>
+      </div></div>`;
     $("#resetForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const st = $("#accountStatus");

@@ -42,6 +42,7 @@
   <div class="top-actions">
     <button id="langToggle" class="lang-toggle" type="button" aria-label="Toggle guidance language">বাংলা</button>
     <span class="free-badge" id="planBadge">Free · login for Pro</span>
+    <a class="nav-cta" href="#pro">Log in</a>
   </div>
 </header>
 
@@ -63,6 +64,12 @@
         <li><b>3</b><span data-en="Copy the fix code, paste it in" data-bn="ফিক্স কোড কপি করে বসিয়ে দাও">Copy the fix code, paste it in</span></li>
       </ol>
       <p class="privacy-line">🔒 <span data-en="Private by design: audits check only the public page you enter, your Search Console CSV is read inside your browser and never uploaded, and your tasks stay on your device. Free tools need no account; Pro accounts store only your email, a hashed password, plan and score history." data-bn="প্রাইভেসি: অডিট শুধু তুমি যে পাবলিক পেজ দাও সেটাই চেক করে, Search Console CSV তোমার ব্রাউজারেই পড়া হয়, কোথাও আপলোড হয় না, টাস্ক/ইতিহাস তোমার ডিভাইসেই থাকে। অ্যাকাউন্ট নেই, পাসওয়ার্ড নেই।">Private by design: audits check only the public page you enter, your Search Console CSV is read inside your browser and never uploaded, and your tasks stay on your device. Free tools need no account; Pro accounts store only your email, a hashed password, plan and score history.</span></p>
+      <div class="stat-strip" aria-label="TrioForge at a glance">
+        <div class="stat"><b>3</b><span data-en="AI agents" data-bn="AI এজেন্ট">AI agents</span></div>
+        <div class="stat"><b>20</b><span data-en="real SEO checks" data-bn="আসল SEO চেক">real SEO checks</span></div>
+        <div class="stat"><b>12</b><span data-en="Writer languages" data-bn="Writer ভাষা">Writer languages</span></div>
+        <div class="stat"><b>$0</b><span data-en="to start, no card" data-bn="শুরুতে, কার্ড ছাড়া">to start, no card</span></div>
+      </div>
     </div>
 
     <div class="audit-card" id="auditCard">
@@ -357,6 +364,49 @@
     <p class="fineprint center">Built by <a href="https://moinul-studio.pages.dev" target="_blank" rel="noopener">Moinul Studio</a> · SEO takes weeks to months — no tool can honestly promise rankings or revenue, and neither do we.</p>
   </section>
 
+  <!-- FAQ -->
+  <section class="panel faq" id="faq">
+    <h2>Frequently asked questions</h2>
+    <p class="lede-sm">Straight answers — the same honesty as the audit itself.</p>
+    <details>
+      <summary>Is the homepage audit really free?</summary>
+      <p>Yes. The Auditor, Fixer and Writer are free with no account and no card.
+      Starter/Pro only unlock the Pro tools: full-site audit, competitor comparison,
+      saved score history and PDF reports.</p>
+    </details>
+    <details>
+      <summary>What does the score actually measure?</summary>
+      <p>20 real checks on your live homepage HTML, robots.txt and sitemap.xml —
+      technical, on-page and social/schema signals, each with evidence and a fix.
+      It is not a ranking or traffic measurement, and we never invent those numbers.</p>
+    </details>
+    <details>
+      <summary>How do I pay without a card?</summary>
+      <p>Binance USDT (BNB Smart Chain / BEP20 only), Payoneer USD (contact us first —
+      details are shared privately), or bKash / Nagad / Rocket / Upay Personal
+      (Send Money). Submit your transaction ID at checkout and we activate your plan
+      after manual checking, usually within 24 hours.</p>
+    </details>
+    <details>
+      <summary>I forgot my password. What now?</summary>
+      <p>Use “Forgot password?” in the account section. We send reset links manually,
+      usually within 24 hours; the link works once and expires in 1 hour. Resetting
+      logs you out everywhere.</p>
+    </details>
+    <details>
+      <summary>Will this guarantee Google rankings?</summary>
+      <p>No tool can honestly promise that, and neither do we. TrioForge finds real
+      problems, gives you the fix code, and helps you write content worth ranking —
+      SEO still takes weeks to months of consistent work.</p>
+    </details>
+    <details>
+      <summary>What data do you store about me?</summary>
+      <p>Free tools need no account; your tasks and browser history stay on your device.
+      Pro accounts store only your email, a strongly hashed password, your plan and
+      your saved scores. We never see your password.</p>
+    </details>
+  </section>
+
   <!-- OWNER ADMIN (key required, nothing shown without it) -->
   <section class="panel" id="admin">
     <h2>Owner admin</h2>
@@ -372,7 +422,16 @@
 </main>
 
 <footer class="footer">
-  <p><b>TrioForge AI</b> — <a href="/#auditor">Auditor</a> · <a href="/#fixer">Fixer</a> · <a href="/#writer">Writer</a> · <a href="/#gsc">Search Console</a> · <a href="/#tasks">Tasks</a> · <a href="/#pricing">Pricing</a>. <span data-en="Real checks only; sample data is always labeled. Your tasks and history stay in your browser." data-bn="শুধু আসল চেক; স্যাম্পল ডেটায় সবসময় লেবেল থাকে। তোমার টাস্ক আর ইতিহাস তোমার ব্রাউজারেই থাকে।">Real checks only; sample data is always labeled. Your tasks and history stay in your browser.</span></p>
+  <div class="footer-inner">
+    <b>TrioForge AI</b>
+    <nav aria-label="Footer">
+      <a href="/#auditor">Auditor</a><a href="/#fixer">Fixer</a><a href="/#writer">Writer</a>
+      <a href="/#gsc">Search Console</a><a href="/#tasks">Tasks</a><a href="/#pro">Pro tools</a>
+      <a href="/#pricing">Pricing</a>
+    </nav>
+    <p><span data-en="Real checks only; sample data is always labeled. Your tasks and history stay in your browser." data-bn="শুধু আসল চেক; স্যাম্পল ডেটায় সবসময় লেবেল থাকে। তোমার টাস্ক আর ইতিহাস তোমার ব্রাউজারেই থাকে।">Real checks only; sample data is always labeled. Your tasks and history stay in your browser.</span>
+    Built by <a href="https://moinul-studio.pages.dev" target="_blank" rel="noopener">Moinul Studio</a>.</p>
+  </div>
 </footer>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

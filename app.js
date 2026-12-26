@@ -160,6 +160,15 @@ function renderAudit(d) {
         <p class="fineprint">${esc(d.note)}</p>
       </div>
     </div>
+    <div class="cat-bars">${["Technical", "On-page", "Social & Schema"].map((cat) => {
+      const cs = d.checks.filter((ch) => ch.category === cat);
+      const earned = cs.reduce((s, ch) => s + ch.earned, 0);
+      const max = cs.reduce((s, ch) => s + ch.max, 0);
+      const pct = max ? Math.round((earned / max) * 100) : 0;
+      return `<div class="cat-bar"><span class="cat-bar-label">${esc(cat)}</span>
+        <span class="cat-bar-track"><span class="cat-bar-fill" style="width:${pct}%;background:${scoreColor(pct)}"></span></span>
+        <b>${earned}/${max}</b></div>`;
+    }).join("")}</div>
     <div class="fact-grid">${facts.map(([k, v]) => `<div class="fact"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div>
     <div class="filter-row" role="group" aria-label="Filter checks">
       ${[["all", "All checks"], ["issues", "Only problems"], ["pass", "Only passed"]].map(([v, l]) =>
