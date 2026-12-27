@@ -1,6 +1,6 @@
 # TrioForge AI — Your 3-Agent AI SEO Team
 
-**Live:** https://trioforge-ai.pages.dev · **Agensi agent skill ($15):** https://www.agensi.io/creators/moinul · **Portfolio:** https://moinul-studio.pages.dev · **More tools:** [MintCrawl](https://mintcrawl.pages.dev) — any website to clean data (API + MCP)
+**Live:** https://trioforge.moinulstudio.xyz · **Agensi agent skill ($15):** https://www.agensi.io/creators/moinul · **Portfolio:** https://moinulstudio.xyz · **More tools:** [MintCrawl](https://mintcrawl.moinulstudio.xyz) — any website to clean data (API + MCP)
 
 Free homepage audit, no fake numbers. Built by Moinul Studio for website
 owners worldwide. The interface is in plain English with optional Bangla
