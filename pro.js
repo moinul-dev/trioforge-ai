@@ -86,7 +86,7 @@
       const until = me.planUntil ? new Date(me.planUntil).toLocaleDateString() : null;
       box.innerHTML = `
         <div class="account-row">
-          <span><b>${esc(me.email)}</b> · Plan: <b class="plan-badge">${esc(me.plan.toUpperCase())}</b>
+          <span><b>${esc(me.email)}</b> · Plan: <b class="plan-chip">${esc(me.plan.toUpperCase())}</b>
           ${until ? "· active until " + esc(until) : ""}</span>
           <button class="btn btn-ghost btn-small" id="logoutBtn" type="button">Log out</button>
         </div>

@@ -152,10 +152,10 @@ function renderAudit(d) {
       <div class="score-meta">
         <p class="grade">${esc(d.grade)} — ${esc(d.hostname)}</p>
         <p class="url">${esc(d.finalUrl)} · checked ${new Date(d.fetchedAt).toLocaleString()}</p>
-        <div class="count-pills">
-          <span class="pill pass">✓ ${d.counts.pass} passed</span>
-          <span class="pill warn">! ${d.counts.warn} to improve</span>
-          <span class="pill fail">✕ ${d.counts.fail} to fix</span>
+        <div class="count-row">
+          <span class="tagx pass">✓ ${d.counts.pass} passed</span>
+          <span class="tagx warn">! ${d.counts.warn} to improve</span>
+          <span class="tagx fail">✕ ${d.counts.fail} to fix</span>
         </div>
         <p class="fineprint">${esc(d.note)}</p>
       </div>
@@ -679,7 +679,7 @@ function reportMarkdown() {
   if (lastBrief) md += `\n## Writer brief\n\n${briefMarkdown(lastBrief)}\n`;
   md += `\n## Tasks\n` + (tasks.length
     ? tasks.map((t) => `- [${t.done ? "x" : " "}] (${t.source}) ${t.text}`).join("\n")
-    : "- No tasks yet.") + `\n\n---\nTrioForge AI — real checks only, no fake numbers. https://trioforge-ai.pages.dev/\n`;
+    : "- No tasks yet.") + `\n\n---\nTrioForge AI — real checks only, no fake numbers. https://trioforge.moinulstudio.xyz/\n`;
   return md;
 }
 $("#exportMdBtn").addEventListener("click", () => download("trioforge-seo-report.md", reportMarkdown(), "text/markdown;charset=utf-8"));
