@@ -457,3 +457,29 @@ html.theming textarea,html.theming .check,html.theming .faq details{
     --card:#ffffff;--paper:#ffffff;--cream:#fff9ec;--line2:#efe9d8}
   html[data-theme="dark"] body{background:#fff}
 }
+
+/* mobile-fix-batch3: header fits 320-390 (Log in was off-screen) */
+@media (max-width:560px){
+  .topbar{gap:8px;padding:10px 12px}
+  .brand{gap:8px;font-size:1.08rem}
+  .brand-mark{width:34px;height:34px;border-radius:10px}
+  .top-actions{gap:6px}
+  .theme-toggle{width:40px;height:40px}
+  .lang-toggle{padding:8px 11px;min-height:40px;font-size:.9rem}
+  .nav-cta{padding:9px 13px;font-size:.9rem}
+}
+@media (max-width:380px){
+  .topbar{gap:6px;padding:9px 10px}
+  .brand{gap:6px;font-size:.98rem}
+  .brand-mark{width:30px;height:30px;border-radius:9px}
+  .top-actions{gap:4px}
+  .theme-toggle{width:36px;height:36px}
+  .lang-toggle{padding:7px 9px;min-height:36px;font-size:.85rem}
+  .nav-cta{padding:8px 11px;font-size:.85rem}
+}
+@media (max-width:560px){
+  .pro-grid{grid-template-columns:minmax(0,1fr)}
+  .price-grid{grid-template-columns:minmax(0,1fr)}
+  .pro-card,.price-card{min-width:0}
+  .price-card{padding:24px 20px}
+}
