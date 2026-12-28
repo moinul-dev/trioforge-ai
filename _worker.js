@@ -52,7 +52,7 @@ function validateUrl(raw) {
   if (!s) return { error: "Please enter a website URL." };
   if (!/^https?:\/\//i.test(s)) s = "https://" + s;
   let u;
-  try { u = new URL(s); } catch { return { error: "That does not look like a valid URL. Example: stranmeet.pages.dev" }; }
+  try { u = new URL(s); } catch { return { error: "That does not look like a valid URL. Example: stranmeet.moinulstudio.xyz" }; }
   if (!["http:", "https:"].includes(u.protocol)) return { error: "Only http:// and https:// URLs can be audited." };
   if (u.username || u.password) return { error: "URLs with a username/password cannot be audited." };
   if (u.port && !["80", "443"].includes(u.port)) return { error: "Only standard ports (80/443) can be audited." };
@@ -69,7 +69,7 @@ async function fetchCapped(url, { timeoutMs = 10000, maxBytes = 1500000, redirec
       redirect,
       signal: ctrl.signal,
       headers: {
-        "user-agent": "TrioForgeAI-Auditor/1.0 (+https://trioforge-ai.pages.dev; SEO audit requested by site visitor)",
+        "user-agent": "TrioForgeAI-Auditor/1.0 (+https://trioforge.moinulstudio.xyz; SEO audit requested by site visitor)",
         accept: "text/html,application/xhtml+xml,text/plain,application/xml;q=0.9,*/*;q=0.5",
       },
     });
@@ -645,7 +645,7 @@ async function handleReset(request, env, body, password) {
 
 /* ---------- Pro: full-site audit / competitor compare / history ---------- */
 async function auditInternal(rawUrl) {
-  const req = new Request("https://trioforge-ai.pages.dev/api/audit", {
+  const req = new Request("https://trioforge.moinulstudio.xyz/api/audit", {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ url: rawUrl }),
   });
@@ -853,7 +853,7 @@ async function handleAdmin(request, env, action) {
         { expirationTtl: 7 * 24 * 3600 });
     }
     return json({ ok: true, email, expiresInMinutes: RESET_TTL_MS / 60000,
-      link: "https://trioforge-ai.pages.dev/?reset=" + token + "#pro" });
+      link: "https://trioforge.moinulstudio.xyz/?reset=" + token + "#pro" });
   }
   if (action === "approve" || action === "reject") {
     const id = cleanStr(body.id, 40);
@@ -892,7 +892,8 @@ async function handleAdmin(request, env, action) {
 const SECURITY_HEADERS = {
   "content-security-policy":
     "default-src 'self'; script-src 'self' 'sha256-ENCLltRWOPq6o3Mhil6Ea3LQ8cklQBvjThpM59e7Qy8='; " +
-    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; " +
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; " +
+    "font-src 'self' https://fonts.gstatic.com; connect-src 'self'; " +
     "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; " +
     "manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests",
   "strict-transport-security": "max-age=31536000; includeSubDomains",
@@ -931,6 +932,8 @@ export default {
       for (const [k, v] of Object.entries(SECURITY_HEADERS)) h.set(k, v);
       return new Response(r.body, { status: r.status, headers: h });
     }
+    if (url.pathname === "/favicon.ico")
+      return Response.redirect(new URL("/og-image.png", url).toString(), 302);
     let res = await env.ASSETS.fetch(request);
     if (res.status === 404 && request.method === "GET" && !/\.[a-z0-9]+$/i.test(url.pathname)) {
       res = await env.ASSETS.fetch(new Request(new URL("/index.html", url), request));
